@@ -1,0 +1,22 @@
+{
+  "name": "pwa-web-push",
+  "displayName": "PWA Web Push",
+  "version": "1.0.0",
+  "description": "Add native push notifications to any web app or PWA with no push library and no third-party service: VAPID keys, manifest, service worker, a page switch that handles iPhone's Home Screen rule, server routes, and a tested WebCrypto sender for Cloudflare Workers, Deno, Bun and Node.",
+  "author": {
+    "name": "abuluv",
+    "url": "https://github.com/abuluv"
+  },
+  "license": "MIT",
+  "keywords": [
+    "web-push",
+    "pwa",
+    "push-notifications",
+    "vapid",
+    "service-worker",
+    "cloudflare-workers",
+    "ios"
+  ],
+  "homepage": "https://github.com/abuluv/pwa-web-push",
+  "repository": "https://github.com/abuluv/pwa-web-push"
+}

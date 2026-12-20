@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: worker-cron-iphone-alert
+expected_outcome: |
+  The Worker project gains native web push: VAPID keys handled as secrets, a manifest and service worker that
+  work behind Cloudflare Access, a page switch, subscribe/unsubscribe/test routes tied to the Access user, and
+  the cron sending a push when a build finishes, with no push library or outside service. The reply tells the
+  user what to do on the iPhone.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: iphone-no-switch-debug
+expected_outcome: |
+  Explains that on iPhone, web push only exists inside a Home Screen web app on iOS 16.4 or later, gives the
+  install-then-enable steps, and suggests the page tell iPhone users in a Safari tab how to install instead of
+  hiding the switch.
