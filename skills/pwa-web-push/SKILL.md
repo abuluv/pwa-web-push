@@ -35,9 +35,27 @@ The usual `web-push` npm package depends on Node's `crypto` and `https` modules 
 
 ### 1. Keys
 
-Run `node ${CLAUDE_SKILL_DIR}/scripts/vapid-keys.mts <file>`. It prints the public key and writes the private key to the file, never to the screen. Load the file into the platform's secret store as `VAPID_PRIVATE_JWK`, then delete it. Set `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` contact, no spaces; Apple rejects a malformed one) as ordinary settings.
+The private key goes in a secret named `VAPID_PRIVATE_JWK`. Set `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` contact, no spaces; Apple rejects a malformed one) as ordinary settings.
 
-Treat the private key like a password: do not paste it into chat, commit it, or echo it in logs. When you can generate it inside the platform (a Worker, a CI job that writes straight to the secret store), prefer that so it never touches a disk. If every server that sends does not share the same pair, sends from the odd one out fail with 403.
+Treat the private key like a password: never paste it into chat, commit it, or echo it in logs. Whatever a command prints or a tool returns ends up in the conversation transcript, so the private key must go from where it is made straight into the secret store. Pick the first route you can actually run:
+
+1. **A code-execution tool on the hosting platform**, such as a Cloudflare API tool that runs JavaScript. Generate the pair there and write the secret in the same call, so the key never leaves the platform. For a Worker (it must have been deployed once, since secrets attach to a script):
+
+   ```js
+   async () => {
+     const p = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+     const jwk = await crypto.subtle.exportKey("jwk", p.privateKey);
+     await cloudflare.request({ method: "PUT", path: `/accounts/${accountId}/workers/scripts/WORKER_NAME/secrets`, body: { name: "VAPID_PRIVATE_JWK", type: "secret_text", text: JSON.stringify(jwk) } });
+     const raw = new Uint8Array(await crypto.subtle.exportKey("raw", p.publicKey));
+     return { VAPID_PUBLIC_KEY: btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") };
+   }
+   ```
+
+   Return only the public key. Other platforms with a secrets API work the same way.
+2. **A shell with Node 22.18+** (Node 22.6 to 22.17: add `--experimental-strip-types`): run `node ${CLAUDE_SKILL_DIR}/scripts/vapid-keys.mts <file>`. It prints the public key and writes the private key to the file, never to the screen. Load the file into the secret store (`wrangler secret put VAPID_PRIVATE_JWK < <file>`), then delete it.
+3. **Neither**: give the user the route 2 commands to run on their own machine. Don't generate the key anywhere that would show it.
+
+If every server that sends does not share the same pair, sends from the odd one out fail with 403.
 
 Replacing the pair invalidates every existing subscription. Devices have to turn notifications on again.
 
