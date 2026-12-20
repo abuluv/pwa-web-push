@@ -95,6 +95,12 @@ if (routes) {
   check("another user can't test or remove that device", (await call("test", { endpoint: phone.sub.endpoint }, undefined, "u2")).status === 404 && (await call("unsubscribe", { endpoint: phone.sub.endpoint }, undefined, "u2")).status === 404 && sent.length === 0 && m.size === 1);
   const remote = await pushRoute(new Request("https://fn.example/push/test", { method: "POST", body: JSON.stringify({ endpoint: phone.sub.endpoint }), headers: { Origin: "https://app.example" } }), "test", store, vapid, { id: "u1" }, fakeService, "https://app.example");
   check("routes on another origin accept the app's pages", remote.status === 200);
+  if (routes.corsPreflight && routes.withCors) {
+    const pre = (origin) => routes.corsPreflight(new Request("https://fn.example/push/subscribe", { method: "OPTIONS", headers: { Origin: origin } }), "https://app.example");
+    const good = pre("https://app.example"), bad = pre("https://evil.example");
+    check("preflight answers the app's origin only", good?.status === 204 && good.headers.get("Access-Control-Allow-Origin") === "https://app.example" && bad?.status === 403 && !bad.headers.get("Access-Control-Allow-Origin"));
+    check("withCors adds the headers and keeps the status", (() => { const r = routes.withCors(new Response("x", { status: 418 }), "https://app.example"); return r.status === 418 && r.headers.get("Access-Control-Allow-Origin") === "https://app.example"; })());
+  }
   const all = await sendToAll(store, { title: "Hello", url: "https://app.example/" }, vapid, fakeService);
   check("broadcast reaches it", all.sent === 1 && all.removed === 0);
   status = 410;

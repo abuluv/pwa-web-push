@@ -1,6 +1,6 @@
 # server-routes.ts
 
-The subscribe, unsubscribe and test routes the page calls, plus `sendToAll`, written against a four-method store so they fit R2, KV, D1, Postgres or a file. Save it next to `webpush.ts`.
+The subscribe, unsubscribe and test routes the page calls, CORS helpers for routes on another origin, plus `sendToAll`, written against a four-method store so they fit R2, KV, D1, Postgres or a file. Save it next to `webpush.ts`.
 
 ```ts
 // The three routes the page calls, plus sendToAll, written against a tiny key-value interface so they drop into a
@@ -16,6 +16,29 @@ export interface SubStore {
 }
 
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+// CORS, for routes on another origin than the pages (an Edge Function URL, an API subdomain). Answer the
+// preflight with corsPreflight before anything else, and pass every other response through withCors. Same-origin
+// routes need neither. Add Access-Control-Allow-Credentials only if the page sends cookies across origins.
+const corsHeaders = (appOrigin: string) => ({
+  "Access-Control-Allow-Origin": appOrigin,
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Origin",
+});
+
+export function corsPreflight(req: Request, appOrigin: string): Response | null {
+  if (req.method !== "OPTIONS") return null;
+  const ok = req.headers.get("Origin") === appOrigin;
+  return new Response(null, { status: ok ? 204 : 403, headers: ok ? corsHeaders(appOrigin) : { Vary: "Origin" } });
+}
+
+export function withCors(res: Response, appOrigin: string): Response {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(corsHeaders(appOrigin))) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 
 // One record per device, keyed by a hash of its endpoint so re-subscribing overwrites instead of piling up.
 export async function subKey(endpoint: string) {

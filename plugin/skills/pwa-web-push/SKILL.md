@@ -16,7 +16,7 @@ Six parts, built and checked in this order. Most broken setups are missing one o
 | 5 | Storage + routes | server | `assets/server-routes.md` |
 | 6 | Sender | server, where the event happens | `assets/webpush.md` |
 
-Each file in `assets/` holds one source file in a fenced block, with its name and where it goes. Write it into the project and adapt it. `server-routes.ts` imports `./webpush.ts` with the extension; change that if the project wants extensionless imports. The sender uses only WebCrypto and `fetch`, so it runs on Workers and edge runtimes where the `web-push` package doesn't. If the project already sends with a library that works, keep it; the rest still applies.
+Each file in `assets/` holds one source file in a fenced block, with its name and where it goes. Write it into the project and adapt it. `server-routes.ts` imports `./webpush.ts` with the extension, which a default TypeScript config rejects unless `allowImportingTsExtensions` (with `noEmit`) is on; set it or drop the extension. The sender uses only WebCrypto and `fetch`, so it runs on Workers and edge runtimes where the `web-push` package doesn't. If the project already sends with a library that works, keep it; the rest still applies.
 
 **Self-test.** Push services answer a malformed payload with a bare 4xx, or accept it and drop it silently, so don't trust the sender until it passes. Write `assets/selftest.md` to a scratch folder outside the project and, after adapting the files, run it with Node 22.18 or later on the project's sender and routes. It decrypts with an independent decoder and checks the token, the endpoint allowlist and the routes' security rules. If the adapted files can't load in plain Node (path aliases, imports from the app), run it with the project's own runtime, or report that only the originals were tested.
 
@@ -56,7 +56,7 @@ Anything code prints or a tool returns lands in the conversation transcript, so 
 Behind a sign-in wall (Cloudflare Access, basic auth, an auth proxy), two things break quietly:
 
 - The manifest is fetched without cookies unless the link says `crossorigin="use-credentials"`.
-- Icons can be fetched without cookies whatever you do, and get a login redirect back. Inline them as `data:` URLs in the manifest, the `apple-touch-icon` link and `sw.js` (allowing `data:` in a CSP `img-src`) rather than opening public paths.
+- Icons can be fetched without cookies whatever you do, and get a login redirect back. Every icon must be a `data:` URL: in the manifest, the `apple-touch-icon` link and `sw.js` (allow `data:` in a CSP `img-src`). Don't serve them from paths behind the wall or ask for a bypass rule. If you can't produce the image data in this session, still write the `data:` URL slots and tell the user exactly which images to fill in.
 
 ## 3. Service worker and 4. page script
 
@@ -66,10 +66,10 @@ The page script asks for permission only from a tap, and in an iPhone Safari tab
 
 ## 5. Storage and routes
 
-`server-routes.ts` has the subscribe, unsubscribe and test routes and `sendToAll`, over a four-method store (R2, KV, D1, Postgres, a file), one record per device keyed by a hash of the endpoint. Require a signed-in user and store who subscribed. Keep its three security checks when adapting; hand-written versions tend to miss them:
+`server-routes.ts` has the subscribe, unsubscribe and test routes and `sendToAll`, over a four-method store (R2, KV, D1, Postgres, a file), one record per device keyed by a hash of the endpoint. Require a signed-in user and store who subscribed. Behind Cloudflare Access, get the user by verifying the `Cf-Access-Jwt-Assertion` token (signature against the team's public keys, audience, issuer, expiry): a Worker that serves static assets isn't handed Access's identity, and a plain email header can be forged on any route that skips Access. Keep its three security checks when adapting; hand-written versions tend to miss them:
 
 - **Endpoint allowlist** (`validSubscription`). The endpoint is a URL the client supplies and your server will POST to. Without the allowlist, subscribe lets anyone aim your server at any URL, internal ones included.
-- **Origin check** on the POST routes, because session cookies ride along on cross-site requests. When the routes live on another origin (an Edge Function URL, an API subdomain), pass the app's origin as `pushRoute`'s last argument, answer the CORS preflight, and point `post()` in the page script at that URL with the backend's auth header.
+- **Origin check** on the POST routes, because session cookies ride along on cross-site requests. When the routes live on another origin (an Edge Function URL, an API subdomain), answer the preflight with `corsPreflight`, pass every response through `withCors`, give `pushRoute` the app's origin as its last argument, and point `post()` in the page script at that URL with the backend's auth header. Without the preflight answer the browser blocks the whole exchange.
 - **Ownership**: test and unsubscribe only act on the caller's own devices.
 
 ## 6. Sending
@@ -89,7 +89,7 @@ When a cron finds the event by comparing snapshots, also count items that show u
 3. On the phone. For iPhone: add to Home Screen, open from the icon, turn it on there.
 4. Trigger the real event and check the tap lands on the right page.
 
-Headless Chrome with notification permission granted can subscribe and get a push accepted by a real push service, which covers the server side. Only a real device proves delivery, and only an iPhone proves the iOS path; say which of these you did.
+Headless Chrome with notification permission granted can subscribe and get a push accepted by a real push service, which covers the server side. Automated Chrome may be handed a Google staging endpoint that the allowlist rightly rejects: test with a copy that allows it, never by loosening the shipped list. Only a real device proves delivery, and only an iPhone proves the iOS path; say which of these you did.
 
 Symptoms and status codes are in `references/troubleshooting.md`; iOS, Android, desktop and sign-in-wall details are in `references/platforms.md`.
 
