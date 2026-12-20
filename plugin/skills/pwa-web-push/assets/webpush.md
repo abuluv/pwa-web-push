@@ -1,3 +1,8 @@
+# webpush.ts
+
+The sender: VAPID (RFC 8292) and aes128gcm (RFC 8291) on WebCrypto, with no dependencies. It runs on Cloudflare Workers, Deno, Bun and Node 20+. Save it in the project's server code, for example `src/push/webpush.ts`.
+
+```ts
 // Web Push from a Worker, a browser or Node 20+: WebCrypto only, no dependencies.
 // VAPID (RFC 8292) says who is sending; aes128gcm (RFC 8291) encrypts the message for one subscription.
 
@@ -120,3 +125,4 @@ export async function sendPush(sub: PushSubscriptionJSON, m: PushMessage, v: Vap
     return { ok: false, status: 0, gone: false };
   }
 }
+```

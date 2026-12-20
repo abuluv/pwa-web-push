@@ -7,7 +7,7 @@ Browser support moves. Before quoting a version number to a user as current, che
 - Web push needs iOS/iPadOS 16.4 or later **and** the site added to the Home Screen. A Safari tab has no `PushManager`. Since iOS 16.4, Chrome, Edge and Firefox on iOS can also add to Home Screen.
 - The permission prompt only appears in response to a tap, inside the installed app. "Don't Allow" sticks for that installed app; the user has to change it in Settings, or remove and re-add the app.
 - The installed app has its own storage, separate from Safari. Expect to sign in again the first time it opens, and to get a new subscription.
-- Declarative web push (iOS 18.4 and later): a payload shaped `{ "web_push": 8030, "notification": { "title": ..., "navigate": ... } }` is displayed by the system without waking the service worker. `title` and `navigate` are required. Older versions hand the same JSON to the service worker's `push` event, which is why `assets/sw.js` reads those fields.
+- Declarative web push (iOS 18.4 and later): a payload shaped `{ "web_push": 8030, "notification": { "title": ..., "navigate": ... } }` is displayed by the system without waking the service worker. `title` and `navigate` are required. Older versions hand the same JSON to the service worker's `push` event, which is why the service worker in `assets/sw.md` reads those fields.
 - Notification options are limited: no action buttons, no custom images, and the icon is the app icon. `tag` and `body` work. `app_badge` in the declarative payload sets the icon badge.
 - Push endpoints are on `*.push.apple.com`.
 

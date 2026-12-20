@@ -1,9 +1,9 @@
-# VAPID private keys made by scripts/vapid-keys.mts
+# VAPID private keys
 .vapid-private.json
 *.jwk
 
 # claude plugin eval output and skill-creator workspaces
-skills/*/evals/results/
+plugin/skills/*/evals/results/
 *-workspace/
 
 node_modules/

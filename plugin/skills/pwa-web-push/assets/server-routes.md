@@ -1,3 +1,8 @@
+# server-routes.ts
+
+The subscribe, unsubscribe and test routes the page calls, plus `sendToAll`, written against a four-method store so they fit R2, KV, D1, Postgres or a file. Save it next to `webpush.ts`.
+
+```ts
 // The three routes the page calls, plus sendToAll, written against a tiny key-value interface so they drop into a
 // Cloudflare Worker (R2 or KV), a Supabase Edge Function, or any fetch-style handler. Wire `who` to your own sign-in check.
 // The import keeps its .ts extension (Deno, Bun, Wrangler and Node 22.18+ resolve it); match the project's convention.
@@ -85,3 +90,4 @@ export function vapidFrom(env: { VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_JWK?: 
     return undefined;
   }
 }
+```

@@ -46,7 +46,7 @@ If two servers send (for example a dashboard and a background job), both need th
 ## The push service accepts it, nothing appears
 
 - The service worker's `push` handler threw before `showNotification`. Wrap payload parsing in try/catch and always show something.
-- The payload was encrypted wrongly. The push service cannot tell, it just forwards bytes, and the browser drops what it cannot decrypt. Run the self-test against the project's own sender, `node ${CLAUDE_SKILL_DIR}/scripts/selftest.mts path/to/webpush.ts`; if it passes, this is not the cause.
+- The payload was encrypted wrongly. The push service cannot tell, it just forwards bytes, and the browser drops what it cannot decrypt. Run the self-test from `assets/selftest.md` against the project's own sender; if it passes, this is not the cause.
 - Focus or Do Not Disturb is on, or notifications for the browser or the installed app are off in system settings.
 - Android battery saver or a manufacturer's task killer delays delivery until the phone wakes. `Urgency: high` helps.
 - Desktop Chrome or Edge fully quit (not just the window closed) on macOS and Linux: pushes wait until the browser runs again.

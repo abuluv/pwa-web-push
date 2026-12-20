@@ -7,29 +7,28 @@ description: Add push notifications to a web app or PWA, end to end, with no pus
 
 Web push has six parts. Most failed setups are missing one or have two that disagree, so build and check them in this order.
 
-| # | Part | Where it lives | File to start from |
+| # | Part | Where it lives | Start from |
 |---|------|----------------|--------------------|
-| 1 | Key pair (VAPID) | public key in the page, private key in a server secret | `scripts/vapid-keys.mts` |
-| 2 | Manifest + icons | served by the app | `assets/manifest.webmanifest` |
-| 3 | Service worker | `/sw.js` at the site root | `assets/sw.js` |
-| 4 | Page script + switch | any page the user visits | `assets/push-client.js` |
-| 5 | Subscription storage + routes | server | `assets/server-routes.ts` |
-| 6 | Sender | server, wherever the event happens | `assets/webpush.ts` |
+| 1 | Key pair (VAPID) | public key in the page, private key in a server secret | Step 1 below |
+| 2 | Manifest + icons | served by the app | `assets/manifest.md` |
+| 3 | Service worker | `/sw.js` at the site root | `assets/sw.md` |
+| 4 | Page script + switch | any page the user visits | `assets/push-client.md` |
+| 5 | Subscription storage + routes | server | `assets/server-routes.md` |
+| 6 | Sender | server, wherever the event happens | `assets/webpush.md` |
 
-The files live in this skill's folder, `${CLAUDE_SKILL_DIR}`. Copy the assets into the project and adapt them; they are written to be read and edited, not imported from here. `server-routes.ts` imports `./webpush.ts` with the extension, which Deno, Bun, Wrangler and Node 22.18+ resolve; change it if the project's TypeScript setup wants extensionless imports.
+Each file in `assets/` holds one source file as a fenced code block, under a heading with its file name and a line saying where it goes. Write each one into the project and adapt it; they are written to be read and edited. `server-routes.ts` imports `./webpush.ts` with the extension, which Deno, Bun, Wrangler and Node 22.18+ resolve; change it if the project's TypeScript setup wants extensionless imports.
 
-The self-test (Node 22.18+) proves the encryption against the worked example in RFC 8291 and against an independent decoder, so a pass means a real push service will accept the bytes. That matters because push services answer a wrong payload with a bare 4xx, or accept it and drop it, and neither tells you what was wrong. Run it once as is, then again against the project's adapted copies, because with no arguments it only tests the bundled originals:
+`assets/selftest.md` is a self-test for the sender and routes. It decrypts what the sender produces with an independent decoder and checks the token, the endpoint allowlist and the routes' security rules, so a pass means a real push service will accept the bytes. That matters because push services answer a wrong payload with a bare 4xx, or accept it and drop it, and neither tells you what was wrong. Write it to a scratch folder outside the project, since it is a tool and not app code, and run it against the project's copies after adapting them (Node 22.18+):
 
 ```bash
-node ${CLAUDE_SKILL_DIR}/scripts/selftest.mts                                   # bundled assets
-node ${CLAUDE_SKILL_DIR}/scripts/selftest.mts src/push/webpush.ts src/push/server-routes.ts
+node push-selftest.mjs src/push/webpush.ts src/push/server-routes.ts
 ```
 
-If an adapted file can't load in plain Node (path aliases, imports from the rest of the app), keep the sender and routes free of those, or say in the report that only the bundled copies were tested.
+If an adapted file can't load in plain Node (path aliases, imports from the rest of the app), keep the sender and routes free of those, or run the test under the project's runtime, Deno or Bun.
 
 ## Why no library
 
-The usual `web-push` npm package depends on Node's `crypto` and `https` modules and does not run on Cloudflare Workers or other edge runtimes without shims. The protocol is small: one signed token (RFC 8292) and one encrypted record (RFC 8291). `assets/webpush.ts` does both with `crypto.subtle` and `fetch` in about a hundred lines, with nothing to install or keep patched. If the project already uses `web-push` on a Node server and it works, leave it alone, and if it would rather depend on one of the newer WebCrypto-based push packages, that is fine too; only the sender changes, everything else in this skill still applies.
+The usual `web-push` npm package depends on Node's `crypto` and `https` modules and does not run on Cloudflare Workers or other edge runtimes without shims. The protocol is small: one signed token (RFC 8292) and one encrypted record (RFC 8291). `assets/webpush.md` does both with `crypto.subtle` and `fetch` in about a hundred lines, with nothing to install or keep patched. If the project already uses `web-push` on a Node server and it works, leave it alone, and if it would rather depend on one of the newer WebCrypto-based push packages, that is fine too; only the sender changes, everything else in this skill still applies.
 
 ## Build order
 
@@ -52,7 +51,17 @@ Treat the private key like a password: never paste it into chat, commit it, or e
    ```
 
    Return only the public key. Other platforms with a secrets API work the same way.
-2. **A shell with Node 22.18+** (Node 22.6 to 22.17: add `--experimental-strip-types`): run `node ${CLAUDE_SKILL_DIR}/scripts/vapid-keys.mts <file>`. It prints the public key and writes the private key to the file, never to the screen. Load the file into the secret store (`wrangler secret put VAPID_PRIVATE_JWK < <file>`), then delete it.
+2. **A shell with Node 20 or later**: this prints the public key and writes the private key to a file only the user can read, never to the screen. Load the file into the secret store, then delete it.
+
+   ```bash
+   node --input-type=module -e '
+   import { writeFileSync } from "node:fs";
+   const p = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+   writeFileSync(process.argv[1], JSON.stringify(await crypto.subtle.exportKey("jwk", p.privateKey)), { mode: 0o600, flag: "wx" });
+   console.log("VAPID_PUBLIC_KEY=" + Buffer.from(await crypto.subtle.exportKey("raw", p.publicKey)).toString("base64url"));
+   ' .vapid-private.json
+   wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.json && rm .vapid-private.json
+   ```
 3. **Neither**: give the user the route 2 commands to run on their own machine. Don't generate the key anywhere that would show it.
 
 If every server that sends does not share the same pair, sends from the odd one out fail with 403.
@@ -61,7 +70,7 @@ Replacing the pair invalidates every existing subscription. Devices have to turn
 
 ### 2. Manifest and icons
 
-Serve `manifest.webmanifest` with `display: "standalone"` and 192 and 512 pixel icons, and link it from every page. Give the maskable icon its own entry; one image marked `"any maskable"` gets cropped or padded badly somewhere. For Android's status bar, also make a white-on-transparent `badge` icon (`assets/sw.js` points at `/badge-96.png`). iPhone and iPad only offer push inside an installed Home Screen web app, and the manifest is what makes the installed app a real app.
+Serve `manifest.webmanifest` with `display: "standalone"` and 192 and 512 pixel icons, and link it from every page. Give the maskable icon its own entry; one image marked `"any maskable"` gets cropped or padded badly somewhere. For Android's status bar, also make a white-on-transparent `badge` icon (`sw.js` points at `/badge-96.png`). iPhone and iPad only offer push inside an installed Home Screen web app, and the manifest is what makes the installed app a real app.
 
 If the site sits behind a sign-in wall (Cloudflare Access, basic auth, an auth proxy), two things break quietly:
 
@@ -70,13 +79,13 @@ If the site sits behind a sign-in wall (Cloudflare Access, basic auth, an auth p
 
 ### 3. Service worker
 
-Serve `assets/sw.js` at `/sw.js` with a JavaScript content type. Its location sets its scope, so `/static/sw.js` only covers `/static/`. It has two jobs: show a notification when a push arrives, and open the right page on tap.
+Serve the service worker from `assets/sw.md` at `/sw.js` with a JavaScript content type. Its location sets its scope, so `/static/sw.js` only covers `/static/`. It has two jobs: show a notification when a push arrives, and open the right page on tap.
 
 Every push must show a notification. Browsers require `userVisibleOnly: true`, and Safari revokes a subscription that receives pushes without showing anything.
 
 ### 4. Page script and the switch
 
-Use `assets/push-client.js` and the markup in its header comment. The rules it encodes:
+Use the page script from `assets/push-client.md` and the markup in its header comment. The rules it encodes:
 
 - Ask for permission only from a tap on a button. A prompt on page load is ignored on iOS and teaches people to block it elsewhere. A "Don't Allow" is close to permanent, so the button should say what the user gets.
 - Start with everything hidden and reveal by capability. On an iPhone in a Safari tab the push API does not exist, so the right message is how to add the app to the Home Screen, not "unsupported".
@@ -87,7 +96,7 @@ With a Content-Security-Policy, the page needs `script-src 'self'; connect-src '
 
 ### 5. Storage and routes
 
-`assets/server-routes.ts` has the three routes the page calls and a `sendToAll`, written against a four-method store so it fits R2, KV, D1, Postgres or a file. One record per device, keyed by a hash of the endpoint.
+`assets/server-routes.md` has the three routes the page calls and a `sendToAll`, written against a four-method store so it fits R2, KV, D1, Postgres or a file. One record per device, keyed by a hash of the endpoint.
 
 Three checks in there are security boundaries, so keep them when adapting:
 

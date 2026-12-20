@@ -1,3 +1,8 @@
+# push-client.js
+
+The page script for the notifications switch. Serve it as its own file (it needs no inline script), for example `/push-client.js`, and add the markup from its header comment to the page.
+
+```js
 // Page script for the notifications switch. No dependencies, no inline code, so it works under script-src 'self'.
 //
 // Markup it expects (everything starts hidden; the script reveals what this device can do):
@@ -69,3 +74,4 @@
     show(null);
   });
 })();
+```

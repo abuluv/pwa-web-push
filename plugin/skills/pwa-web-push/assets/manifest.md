@@ -1,3 +1,8 @@
+# manifest.webmanifest
+
+The web app manifest. Serve it as `/manifest.webmanifest`, link it from every page, and replace the names, colors and icon paths.
+
+```json
 {
   "name": "APP NAME",
   "short_name": "APP",
@@ -12,3 +17,4 @@
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
+```
