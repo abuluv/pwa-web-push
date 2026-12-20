@@ -70,7 +70,7 @@ Replacing the pair invalidates every existing subscription. Devices have to turn
 
 ### 2. Manifest and icons
 
-Serve `manifest.webmanifest` with `display: "standalone"` and 192 and 512 pixel icons, and link it from every page. Give the maskable icon its own entry; one image marked `"any maskable"` gets cropped or padded badly somewhere. For Android's status bar, also make a white-on-transparent `badge` icon (`sw.js` points at `/badge-96.png`). iPhone and iPad only offer push inside an installed Home Screen web app, and the manifest is what makes the installed app a real app.
+Serve `manifest.webmanifest` with `display: "standalone"` and 192 and 512 pixel icons, and link it from every page. Give the maskable icon its own entry; one image marked `"any maskable"` gets cropped or padded badly somewhere. For Android's status bar, also make a white-on-transparent `badge` icon, and set both icon URLs at the top of `sw.js`. iPhone and iPad only offer push inside an installed Home Screen web app, and the manifest is what makes the installed app a real app.
 
 If the site sits behind a sign-in wall (Cloudflare Access, basic auth, an auth proxy), two things break quietly:
 

@@ -1,6 +1,6 @@
 # manifest.webmanifest
 
-The web app manifest. Serve it as `/manifest.webmanifest`, link it from every page, and replace the names, colors and icon paths.
+The web app manifest. Serve it as `/manifest.webmanifest`, link it from every page, and replace the names, colors and the icon URL placeholders.
 
 ```json
 {
@@ -12,9 +12,9 @@ The web app manifest. Serve it as `/manifest.webmanifest`, link it from every pa
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "ICON_192_URL", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ICON_512_URL", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "MASKABLE_ICON_512_URL", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
 ```

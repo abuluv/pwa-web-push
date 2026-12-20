@@ -6,7 +6,7 @@ Ask Claude for something like "ping my phone when the nightly job finishes" or "
 
 ## What's inside
 
-The plugin holds one skill, `skills/pwa-web-push/`, and only Markdown, JSON and one image. It ships no scripts or executables: all code is in fenced blocks that Claude writes into your project.
+The plugin holds one skill, `skills/pwa-web-push/`. It ships no scripts or executables: all code is in fenced blocks that Claude writes into your project.
 
 - `SKILL.md`: the build order and the rules that make each part work, including how to make the VAPID key pair so the private key never shows up in the chat.
 - `assets/`: one Markdown file per source file Claude adapts for your project: `webpush.ts` (a dependency-free sender, VAPID plus aes128gcm on WebCrypto, about 120 lines), `server-routes.ts`, `sw.js`, `push-client.js` and `manifest.webmanifest`, plus `push-selftest.mjs`, which checks your adapted sender and routes against an independent decoder and the routes' security rules.

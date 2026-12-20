@@ -84,7 +84,8 @@ const fakeService = async (url, init) => (sent.push({ url, init }), new Response
 }
 
 check("accepts real push services", ["fcm.googleapis.com", "web.push.apple.com", "updates.push.services.mozilla.com", "wns2-by3p.notify.windows.com"].every((h) => validSubscription(device(h).sub)));
-check("rejects everything else", ![{ ...phone.sub, endpoint: "https://evil.example/x" }, { ...phone.sub, endpoint: "https://fcm.googleapis.com.evil.example/x" }, { ...phone.sub, endpoint: "http://fcm.googleapis.com/x" }, { ...phone.sub, endpoint: "https://169.254.169.254/" }, { endpoint: phone.sub.endpoint }, null].some((s) => validSubscription(s)));
+const fakes = [{ ...phone.sub, endpoint: "https://evil.example/x" }, { ...phone.sub, endpoint: "https://fcm.googleapis.com.evil.example/x" }, { ...phone.sub, endpoint: "http://fcm.googleapis.com/x" }, { ...phone.sub, endpoint: "https://169.254.169.254/" }, { endpoint: phone.sub.endpoint }, null];
+check("rejects everything else", fakes.every((s) => !validSubscription(s)));
 
 if (routes) {
   const { pushRoute, sendToAll } = routes;

@@ -6,6 +6,10 @@ The service worker. Serve it at `/sw.js`, the site root, with a JavaScript conte
 // Service worker for web push. Serve it from the site root (/sw.js) so its scope covers the whole app.
 // The server sends the declarative JSON shape: { web_push: 8030, notification: { title, body, navigate, tag } }.
 // Browsers with built-in declarative push show that themselves and never run this handler; everywhere else this does it.
+// Set these to the app's icon URLs (data: URLs behind a sign-in wall). The badge is Android's status-bar icon:
+// white on transparent, about 96px; a full-color one shows as a white square. Empty means none.
+const ICON = "";
+const BADGE = "";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
@@ -18,9 +22,8 @@ self.addEventListener("push", (e) => {
     body: n.body || "",
     tag: n.tag,
     data: { url: n.navigate || "/" },
-    icon: "/icon-192.png",
-    // Android status bar: a white-on-transparent icon. A full-color one shows as a white square; delete the line if there is none.
-    badge: "/badge-96.png",
+    icon: ICON || undefined,
+    badge: BADGE || undefined,
   }));
 });
 
