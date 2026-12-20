@@ -32,7 +32,7 @@ The usual `web-push` package depends on Node's `crypto` and `https` modules and 
 
 The private key goes in a secret named `VAPID_PRIVATE_JWK`. Set `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` contact, no spaces; Apple rejects a malformed one) as ordinary settings.
 
-Treat the private key like a password: never paste it into chat, commit it, or write it to logs. Whatever a command prints or a tool returns ends up in the conversation transcript, so the private key must go from where it is made straight into the secret store. Pick the first route you can actually run:
+Treat the private key like a password: never paste it into chat, commit it, or write it to logs. Whatever code prints or a tool returns ends up in the conversation transcript, so the private key must go from where it is made straight into the secret store. Pick the first route you can actually run:
 
 1. **A code-execution tool on the hosting platform**, such as a Cloudflare API tool that runs JavaScript. Generate the pair there and write the secret in the same call, so the key never leaves the platform. For a Worker (it must have been deployed once, since secrets attach to a script):
 
@@ -47,7 +47,7 @@ Treat the private key like a password: never paste it into chat, commit it, or w
    ```
 
    Return only the public key. Other platforms with a secrets API work the same way.
-2. **Node 20 or later on a machine with the platform's CLI**: save this as a scratch `.mjs` file outside the project and run it with Node, giving it a path outside the repository for the private key. It prints only the public key and writes the private key to that file, readable only by the user. Load the file into the platform's secret store with its CLI by feeding the file to it on standard input (in PowerShell, pipe the file's contents in, since it can't redirect a file into a command), then delete the file.
+2. **Node 20 or later on the user's machine**: write this to a scratch `.mjs` file outside the project and run it with Node, giving it a path outside the repository for the private key. It prints only the public key and writes the private key to that path, readable only by the user. Load that file into the platform's secret store, then remove it.
 
    ```js
    import { writeFileSync } from "node:fs";
@@ -55,7 +55,7 @@ Treat the private key like a password: never paste it into chat, commit it, or w
    writeFileSync(process.argv[2], JSON.stringify(await crypto.subtle.exportKey("jwk", p.privateKey)), { mode: 0o600, flag: "wx" });
    console.log("VAPID_PUBLIC_KEY=" + Buffer.from(await crypto.subtle.exportKey("raw", p.publicKey)).toString("base64url"));
    ```
-3. **Neither**: give the user the route 2 script and steps to run on their own machine. Don't generate the key anywhere that would show it.
+3. **Neither**: give the user route 2 to do on their own machine. Don't generate the key anywhere that would show it.
 
 If every server that sends does not share the same pair, sends from the odd one out fail with 403.
 
