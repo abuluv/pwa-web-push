@@ -12,11 +12,11 @@ The plugin holds one skill, `skills/pwa-web-push/`. It ships no scripts or execu
 - `assets/`: one Markdown file per source file Claude adapts for your project: `webpush.ts` (a dependency-free sender, VAPID plus aes128gcm on WebCrypto, about 120 lines), `server-routes.ts`, `sw.js`, `push-client.js` and `manifest.webmanifest`, plus `push-selftest.mjs`, which checks your adapted sender and routes against an independent decoder and the routes' security rules.
 - `references/`: platform notes (iOS, Android, desktop, sign-in walls) and a troubleshooting table keyed by symptom and status code.
 
-The sender runs on Cloudflare Workers, Deno, Bun and Node 20+. The self-test needs Node 22.18 or later.
+The sender runs on Cloudflare Workers, Supabase Edge Functions and Node 20+. The self-test needs Node 22.18 or later.
 
 ## Use it
 
-Install it from the Claude directory, then describe what you want notifications for. Claude reads your project, adapts the files to the platform you deploy to, and reports which of the six parts are in place, what it verified, and what only you can check on your own phone (adding to the Home Screen, tapping Allow).
+Add it from the Claude directory, then describe what you want notifications for. Claude reads your project, adapts the files to the platform you deploy to, and reports which of the six parts are in place, what it verified, and what only you can check on your own phone (adding to the Home Screen, tapping Allow).
 
 ## Data and network
 

@@ -77,11 +77,11 @@ const skillMd = readFileSync(join(skill, "SKILL.md"), "utf8");
   check("platform key snippet stores a working secret", stored?.body?.type === "secret_text" && (await pairWorks(res.VAPID_PUBLIC_KEY, stored.body.text)));
 }
 {
-  const block = fences(skillMd).find((b) => b.code.includes("--input-type=module"));
+  const block = fences(skillMd).find((b) => b.lang === "js" && b.code.includes("writeFileSync"));
   const keyFile = join(out, "vapid-private.json");
-  // Run the snippet's JS with this Node rather than through bash, which on Windows is often WSL without Node.
-  const js = /-e '\n([\s\S]*?)\n' \.vapid-private\.json/.exec(block.code)?.[1] ?? "";
-  const printed = execFileSync(process.execPath, ["--input-type=module", "-e", js, keyFile], { encoding: "utf8" });
+  const script = join(out, "keygen.mjs");
+  writeFileSync(script, block.code);
+  const printed = execFileSync(process.execPath, [script, keyFile], { encoding: "utf8" });
   const pub = /^VAPID_PUBLIC_KEY=([\w-]+)$/m.exec(printed)?.[1];
   check("shell key snippet prints only the public key", !!pub && !printed.includes('"d"'));
   check("shell key snippet writes a working private key", !!pub && (await pairWorks(pub, readFileSync(keyFile, "utf8"))));

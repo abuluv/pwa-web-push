@@ -3,7 +3,7 @@
 *.jwk
 
 # claude plugin eval output and skill-creator workspaces
-plugin/skills/*/evals/results/
+plugin/evals/
 *-workspace/
 
 node_modules/

@@ -5,7 +5,7 @@ The subscribe, unsubscribe and test routes the page calls, plus `sendToAll`, wri
 ```ts
 // The three routes the page calls, plus sendToAll, written against a tiny key-value interface so they drop into a
 // Cloudflare Worker (R2 or KV), a Supabase Edge Function, or any fetch-style handler. Wire `who` to your own sign-in check.
-// The import keeps its .ts extension (Deno, Bun, Wrangler and Node 22.18+ resolve it); match the project's convention.
+// The import keeps its .ts extension (Workers builds, Supabase Edge Functions and Node 22.18+ resolve it); match the project's convention.
 import { sendPush, validSubscription, type PushMessage, type PushSubscriptionJSON, type Vapid } from "./webpush.ts";
 
 export interface SubStore {

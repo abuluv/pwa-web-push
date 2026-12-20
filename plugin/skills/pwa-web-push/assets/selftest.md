@@ -1,27 +1,20 @@
 # push-selftest.mjs
 
-The self-test. It is a tool for checking the work, not app code, so write it to a scratch folder outside the project and point it at the project's own copies of the sender and routes:
-
-```bash
-node push-selftest.mjs src/push/webpush.ts src/push/server-routes.ts
-```
-
-The routes path is optional. Importing `.ts` files needs Node 22.18 or later (Node 22.6 to 22.17: add `--experimental-strip-types`); under Deno or Bun, run it with that runtime instead.
+The self-test. It is a tool for checking the work, not app code, so write it to a scratch folder outside the project. Run it with Node 22.18 or later, which loads `.ts` files directly, giving it the path of the project's sender and, optionally, of its routes.
 
 ```js
 // Proves a web push sender is correct without a browser or a push service:
 //   1. a decoder written with node:crypto (no shared code) opens what the sender encrypts;
 //   2. the VAPID token verifies against the public key and carries sane claims;
 //   3. the endpoint allowlist and the server routes behave.
-// Run:  node push-selftest.mjs path/to/webpush.ts [path/to/server-routes.ts]
-// Importing .ts needs Node 22.18+ (Node 22.6 to 22.17: add --experimental-strip-types).
+// Run it with Node 22.18+, giving the path of the sender and, optionally, of the routes.
 import { createDecipheriv, createECDH, hkdfSync, webcrypto } from "node:crypto";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [senderPath, routesPath] = process.argv.slice(2);
 if (!senderPath) {
-  console.error("usage: node push-selftest.mjs path/to/webpush.ts [path/to/server-routes.ts]");
+  console.error("give the path of webpush.ts, and optionally of server-routes.ts");
   process.exit(2);
 }
 const load = (p) => import(pathToFileURL(resolve(p)).href);
@@ -36,6 +29,7 @@ const check = (name, ok, detail = "") => {
 };
 
 // A browser's half of a subscription, with node:crypto only.
+const ZERO = Buffer.alloc(1);
 function device(host = "fcm.googleapis.com") {
   const ecdh = createECDH("prime256v1");
   ecdh.generateKeys();
@@ -45,9 +39,9 @@ function device(host = "fcm.googleapis.com") {
     const salt = body.subarray(0, 16);
     const idlen = body[20];
     const sender = body.subarray(21, 21 + idlen);
-    const ikm = Buffer.from(hkdfSync("sha256", ecdh.computeSecret(sender), auth, Buffer.concat([Buffer.from("WebPush: info\0"), ecdh.getPublicKey(), sender]), 32));
-    const cek = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: aes128gcm\0"), 16));
-    const nonce = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.from("Content-Encoding: nonce\0"), 12));
+    const ikm = Buffer.from(hkdfSync("sha256", ecdh.computeSecret(sender), auth, Buffer.concat([Buffer.from("WebPush: info"), ZERO, ecdh.getPublicKey(), sender]), 32));
+    const cek = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.concat([Buffer.from("Content-Encoding: aes128gcm"), ZERO]), 16));
+    const nonce = Buffer.from(hkdfSync("sha256", ikm, salt, Buffer.concat([Buffer.from("Content-Encoding: nonce"), ZERO]), 12));
     const sealed = body.subarray(21 + idlen);
     const d = createDecipheriv("aes-128-gcm", cek, nonce);
     d.setAuthTag(sealed.subarray(sealed.length - 16));

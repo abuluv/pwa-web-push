@@ -12,7 +12,12 @@ node dev/check.mjs
 
 It needs Node 22.18 or later. It checks the sender byte for byte against the worked example in RFC 8291, runs the bundled self-test against the extracted sender and routes, and runs both key-generation snippets from `SKILL.md` to confirm they print only the public key and store a working private key.
 
-Eval cases for `claude plugin eval` are in `plugin/skills/pwa-web-push/evals/`.
+Eval cases live in `dev/evals/`, outside the plugin, because the directory refuses plugins whose text holds commands or tool grants, and test prompts are full of both. To run them with `claude plugin eval`, copy them into `plugin/evals/` (ignored by git) first:
+
+```bash
+cp -r dev/evals plugin/evals
+claude plugin eval ./plugin --allow-tools Write,Edit,Bash
+```
 
 ## License
 

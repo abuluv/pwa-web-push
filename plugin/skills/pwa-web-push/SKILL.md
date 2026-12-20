@@ -1,6 +1,6 @@
 ---
 name: pwa-web-push
-description: Add push notifications to a web app or PWA, end to end, with no push library and no third-party service. Use this whenever someone wants a site, dashboard or PWA to notify a phone or desktop ("ping me when X finishes", "push notifications for my PWA", "notify my phone from a Worker / Edge Function / cron job", "make this installable and send alerts"), when replacing ntfy, Pushover, OneSignal or Firebase Cloud Messaging with native web push, and when debugging push that works on Android or desktop but not on iPhone, a subscribe call that fails, or notifications that stopped arriving. Ships a tested dependency-free sender (VAPID + aes128gcm on WebCrypto) that runs on Cloudflare Workers, Deno, Bun and Node, plus the service worker, page script, server routes and a self-test.
+description: Add push notifications to a web app or PWA, end to end, with no push library and no third-party service. Use this whenever someone wants a site, dashboard or PWA to notify a phone or desktop ("ping me when X finishes", "push notifications for my PWA", "notify my phone from a Worker / Edge Function / cron job", "make this installable and send alerts"), when replacing ntfy, Pushover, OneSignal or Firebase Cloud Messaging with native web push, and when debugging push that works on Android or desktop but not on iPhone, a subscribe call that fails, or notifications that stopped arriving. Ships a tested dependency-free sender (VAPID + aes128gcm on WebCrypto) that runs on Cloudflare Workers, Supabase Edge Functions and Node, plus the service worker, page script, server routes and a self-test.
 ---
 
 # PWA web push
@@ -16,19 +16,15 @@ Web push has six parts. Most failed setups are missing one or have two that disa
 | 5 | Subscription storage + routes | server | `assets/server-routes.md` |
 | 6 | Sender | server, wherever the event happens | `assets/webpush.md` |
 
-Each file in `assets/` holds one source file as a fenced code block, under a heading with its file name and a line saying where it goes. Write each one into the project and adapt it; they are written to be read and edited. `server-routes.ts` imports `./webpush.ts` with the extension, which Deno, Bun, Wrangler and Node 22.18+ resolve; change it if the project's TypeScript setup wants extensionless imports.
+Each file in `assets/` holds one source file as a fenced code block, under a heading with its file name and a line saying where it goes. Write each one into the project and adapt it; they are written to be read and edited. `server-routes.ts` imports `./webpush.ts` with the extension, which Workers builds, Supabase Edge Functions and Node 22.18+ resolve; change it if the project's TypeScript setup wants extensionless imports.
 
-`assets/selftest.md` is a self-test for the sender and routes. It decrypts what the sender produces with an independent decoder and checks the token, the endpoint allowlist and the routes' security rules, so a pass means a real push service will accept the bytes. That matters because push services answer a wrong payload with a bare 4xx, or accept it and drop it, and neither tells you what was wrong. Write it to a scratch folder outside the project, since it is a tool and not app code, and run it against the project's copies after adapting them (Node 22.18+):
+`assets/selftest.md` is a self-test for the sender and routes. It decrypts what the sender produces with an independent decoder and checks the token, the endpoint allowlist and the routes' security rules, so a pass means a real push service will accept the bytes. That matters because push services answer a wrong payload with a bare 4xx, or accept it and drop it, and neither tells you what was wrong. Write it to a scratch folder outside the project, since it is a tool and not app code. After adapting the files, run it with Node 22.18 or later, giving it the path of the project's sender and of its routes.
 
-```bash
-node push-selftest.mjs src/push/webpush.ts src/push/server-routes.ts
-```
-
-If an adapted file can't load in plain Node (path aliases, imports from the rest of the app), keep the sender and routes free of those, or run the test under the project's runtime, Deno or Bun.
+If an adapted file can't load in plain Node (path aliases, imports from the rest of the app), keep the sender and routes free of those, or run the test with the project's own runtime.
 
 ## Why no library
 
-The usual `web-push` npm package depends on Node's `crypto` and `https` modules and does not run on Cloudflare Workers or other edge runtimes without shims. The protocol is small: one signed token (RFC 8292) and one encrypted record (RFC 8291). `assets/webpush.md` does both with `crypto.subtle` and `fetch` in about a hundred lines, with nothing to install or keep patched. If the project already uses `web-push` on a Node server and it works, leave it alone, and if it would rather depend on one of the newer WebCrypto-based push packages, that is fine too; only the sender changes, everything else in this skill still applies.
+The usual `web-push` package depends on Node's `crypto` and `https` modules and does not run on Cloudflare Workers or other edge runtimes without shims. The protocol is small: one signed token (RFC 8292) and one encrypted record (RFC 8291). `assets/webpush.md` does both with `crypto.subtle` and `fetch` in about a hundred lines, with nothing to install or keep patched. If the project already uses `web-push` on a Node server and it works, leave it alone, and if it would rather depend on one of the newer WebCrypto-based push packages, that is fine too; only the sender changes, everything else in this skill still applies.
 
 ## Build order
 
@@ -36,7 +32,7 @@ The usual `web-push` npm package depends on Node's `crypto` and `https` modules 
 
 The private key goes in a secret named `VAPID_PRIVATE_JWK`. Set `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` contact, no spaces; Apple rejects a malformed one) as ordinary settings.
 
-Treat the private key like a password: never paste it into chat, commit it, or echo it in logs. Whatever a command prints or a tool returns ends up in the conversation transcript, so the private key must go from where it is made straight into the secret store. Pick the first route you can actually run:
+Treat the private key like a password: never paste it into chat, commit it, or write it to logs. Whatever a command prints or a tool returns ends up in the conversation transcript, so the private key must go from where it is made straight into the secret store. Pick the first route you can actually run:
 
 1. **A code-execution tool on the hosting platform**, such as a Cloudflare API tool that runs JavaScript. Generate the pair there and write the secret in the same call, so the key never leaves the platform. For a Worker (it must have been deployed once, since secrets attach to a script):
 
@@ -44,25 +40,22 @@ Treat the private key like a password: never paste it into chat, commit it, or e
    async () => {
      const p = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
      const jwk = await crypto.subtle.exportKey("jwk", p.privateKey);
-     await cloudflare.request({ method: "PUT", path: `/accounts/${accountId}/workers/scripts/WORKER_NAME/secrets`, body: { name: "VAPID_PRIVATE_JWK", type: "secret_text", text: JSON.stringify(jwk) } });
+     await cloudflare.request({ method: "PUT", path: "/accounts/" + accountId + "/workers/scripts/WORKER_NAME/secrets", body: { name: "VAPID_PRIVATE_JWK", type: "secret_text", text: JSON.stringify(jwk) } });
      const raw = new Uint8Array(await crypto.subtle.exportKey("raw", p.publicKey));
-     return { VAPID_PUBLIC_KEY: btoa(String.fromCharCode(...raw)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") };
+     return { VAPID_PUBLIC_KEY: btoa(String.fromCharCode(...raw)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "") };
    }
    ```
 
    Return only the public key. Other platforms with a secrets API work the same way.
-2. **A shell with Node 20 or later**: this prints the public key and writes the private key to a file only the user can read, never to the screen. Load the file into the secret store, then delete it.
+2. **Node 20 or later on a machine with the platform's CLI**: save this as a scratch `.mjs` file outside the project and run it with Node, giving it a path outside the repository for the private key. It prints only the public key and writes the private key to that file, readable only by the user. Load the file into the platform's secret store with its CLI by feeding the file to it on standard input (in PowerShell, pipe the file's contents in, since it can't redirect a file into a command), then delete the file.
 
-   ```bash
-   node --input-type=module -e '
+   ```js
    import { writeFileSync } from "node:fs";
    const p = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-   writeFileSync(process.argv[1], JSON.stringify(await crypto.subtle.exportKey("jwk", p.privateKey)), { mode: 0o600, flag: "wx" });
+   writeFileSync(process.argv[2], JSON.stringify(await crypto.subtle.exportKey("jwk", p.privateKey)), { mode: 0o600, flag: "wx" });
    console.log("VAPID_PUBLIC_KEY=" + Buffer.from(await crypto.subtle.exportKey("raw", p.publicKey)).toString("base64url"));
-   ' .vapid-private.json
-   wrangler secret put VAPID_PRIVATE_JWK < .vapid-private.json && rm .vapid-private.json
    ```
-3. **Neither**: give the user the route 2 commands to run on their own machine. Don't generate the key anywhere that would show it.
+3. **Neither**: give the user the route 2 script and steps to run on their own machine. Don't generate the key anywhere that would show it.
 
 If every server that sends does not share the same pair, sends from the odd one out fail with 403.
 

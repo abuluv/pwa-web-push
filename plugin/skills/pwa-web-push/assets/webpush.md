@@ -1,6 +1,6 @@
 # webpush.ts
 
-The sender: VAPID (RFC 8292) and aes128gcm (RFC 8291) on WebCrypto, with no dependencies. It runs on Cloudflare Workers, Deno, Bun and Node 20+. Save it in the project's server code, for example `src/push/webpush.ts`.
+The sender: VAPID (RFC 8292) and aes128gcm (RFC 8291) on WebCrypto, with no dependencies. It runs on Cloudflare Workers, Supabase Edge Functions, Node 20+ and any other runtime with WebCrypto and fetch. Save it in the project's server code, for example `src/push/webpush.ts`.
 
 ```ts
 // Web Push from a Worker, a browser or Node 20+: WebCrypto only, no dependencies.
@@ -25,9 +25,10 @@ export interface PushMessage {
 }
 
 const te = new TextEncoder();
+const ZERO = Uint8Array.of(0);
 export const b64u = {
-  enc: (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
-  dec: (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)),
+  enc: (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, ""),
+  dec: (s: string) => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)),
 };
 
 function concat(...parts: Uint8Array[]) {
@@ -47,7 +48,8 @@ async function hkdf(salt: Uint8Array, ikm: Uint8Array, info: Uint8Array, bytes: 
 
 export async function generateVapidKeys(): Promise<{ publicKey: string; privateJwk: JsonWebKey }> {
   const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
-  return { publicKey: b64u.enc(await crypto.subtle.exportKey("raw", pair.publicKey)), privateJwk: await crypto.subtle.exportKey("jwk", pair.privateKey) };
+  const raw = (await crypto.subtle.exportKey("raw", pair.publicKey)) as ArrayBuffer;
+  return { publicKey: b64u.enc(raw), privateJwk: (await crypto.subtle.exportKey("jwk", pair.privateKey)) as JsonWebKey };
 }
 
 // The Authorization header: a 12-hour token signed with the VAPID key, scoped to the push service's origin.
@@ -64,17 +66,19 @@ export const MAX_PAYLOAD = 3900;
 
 // One aes128gcm record. `fixed` pins the salt and sender key so the RFC 8291 example can be reproduced in a test.
 export async function encryptPayload(sub: PushSubscriptionJSON, plaintext: Uint8Array, fixed?: { salt: Uint8Array; senderKeys: CryptoKeyPair }) {
-  if (plaintext.length > MAX_PAYLOAD) throw new Error(`push payload too large (${MAX_PAYLOAD} bytes max)`);
+  if (plaintext.length > MAX_PAYLOAD) throw new Error("push payload too large (" + MAX_PAYLOAD + " bytes max)");
   const uaPublic = b64u.dec(sub.keys.p256dh);
   const auth = b64u.dec(sub.keys.auth);
   const sender = fixed?.senderKeys ?? ((await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair);
   const uaKey = await crypto.subtle.importKey("raw", uaPublic as BufferSource, { name: "ECDH", namedCurve: "P-256" }, false, []);
-  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, sender.privateKey, 256));
+  // Passed as a variable: Workers types spell the field $public and would reject the literal.
+  const ecdh = { name: "ECDH", public: uaKey };
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(ecdh, sender.privateKey, 256));
   const senderPublic = new Uint8Array((await crypto.subtle.exportKey("raw", sender.publicKey)) as ArrayBuffer);
-  const ikm = await hkdf(auth, shared, concat(te.encode("WebPush: info\0"), uaPublic, senderPublic), 32);
+  const ikm = await hkdf(auth, shared, concat(te.encode("WebPush: info"), ZERO, uaPublic, senderPublic), 32);
   const salt = fixed?.salt ?? crypto.getRandomValues(new Uint8Array(16));
-  const cek = await hkdf(salt, ikm, te.encode("Content-Encoding: aes128gcm\0"), 16);
-  const nonce = await hkdf(salt, ikm, te.encode("Content-Encoding: nonce\0"), 12);
+  const cek = await hkdf(salt, ikm, concat(te.encode("Content-Encoding: aes128gcm"), ZERO), 16);
+  const nonce = await hkdf(salt, ikm, concat(te.encode("Content-Encoding: nonce"), ZERO), 12);
   const key = await crypto.subtle.importKey("raw", cek as BufferSource, "AES-GCM", false, ["encrypt"]);
   const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce as BufferSource }, key, concat(plaintext, Uint8Array.of(2)) as BufferSource));
   return concat(salt, Uint8Array.of(0, 0, 16, 0, senderPublic.length), senderPublic, sealed);
@@ -83,7 +87,9 @@ export async function encryptPayload(sub: PushSubscriptionJSON, plaintext: Uint8
 // Declarative Web Push: Safari (iOS 18.4+, macOS 18.5+) shows this without running any script, and a service worker elsewhere reads the same fields.
 export const payloadFor = (m: PushMessage) => ({ web_push: 8030, notification: { title: m.title, body: m.body, navigate: m.url, tag: m.tag } });
 
-const PUSH_HOSTS = [/\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
+// Exact host, or any subdomain when the entry starts with a dot.
+const PUSH_HOSTS = ["fcm.googleapis.com", ".push.apple.com", ".push.services.mozilla.com", ".notify.windows.com"];
+const isPushHost = (host: string) => PUSH_HOSTS.some((h) => (h.startsWith(".") ? host.endsWith(h) : host === h));
 
 // A subscription's endpoint is a URL the browser hands us. Only real push services are accepted, so nobody can point the sender at another server.
 export function validSubscription(s: unknown): s is PushSubscriptionJSON {
@@ -91,7 +97,7 @@ export function validSubscription(s: unknown): s is PushSubscriptionJSON {
   if (!x || typeof x.endpoint !== "string" || typeof x.keys?.p256dh !== "string" || typeof x.keys?.auth !== "string") return false;
   try {
     const u = new URL(x.endpoint);
-    return u.protocol === "https:" && PUSH_HOSTS.some((h) => h.test(u.hostname)) && b64u.dec(x.keys.p256dh).length === 65 && b64u.dec(x.keys.auth).length === 16;
+    return u.protocol === "https:" && isPushHost(u.hostname) && b64u.dec(x.keys.p256dh).length === 65 && b64u.dec(x.keys.auth).length === 16;
   } catch {
     return false;
   }
