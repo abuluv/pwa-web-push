@@ -79,8 +79,9 @@ const skillMd = readFileSync(join(skill, "SKILL.md"), "utf8");
 {
   const block = fences(skillMd).find((b) => b.code.includes("--input-type=module"));
   const keyFile = join(out, "vapid-private.json");
-  const script = block.code.split("\n").filter((l) => !l.startsWith("wrangler")).join("\n").replaceAll(".vapid-private.json", keyFile);
-  const printed = execFileSync("bash", ["-c", script], { encoding: "utf8" });
+  // Run the snippet's JS with this Node rather than through bash, which on Windows is often WSL without Node.
+  const js = /-e '\n([\s\S]*?)\n' \.vapid-private\.json/.exec(block.code)?.[1] ?? "";
+  const printed = execFileSync(process.execPath, ["--input-type=module", "-e", js, keyFile], { encoding: "utf8" });
   const pub = /^VAPID_PUBLIC_KEY=([\w-]+)$/m.exec(printed)?.[1];
   check("shell key snippet prints only the public key", !!pub && !printed.includes('"d"'));
   check("shell key snippet writes a working private key", !!pub && (await pairWorks(pub, readFileSync(keyFile, "utf8"))));
