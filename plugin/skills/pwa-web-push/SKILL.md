@@ -24,7 +24,7 @@ Each file in `assets/` holds one source file in a fenced block, with its name an
 
 The private key goes in a secret named `VAPID_PRIVATE_JWK`; `VAPID_PUBLIC_KEY` and `VAPID_SUBJECT` (a `mailto:` or `https:` contact, no spaces; Apple rejects a malformed one) are ordinary settings. Every server that sends needs the same pair, or its sends fail with 403, and replacing the pair invalidates every subscription.
 
-Anything a command prints or a tool returns lands in the conversation transcript, so the private key must go from where it is made straight into the secret store. Use the first route you can actually run:
+Anything code prints or a tool returns lands in the conversation transcript, so the private key must go from where it is made straight into the secret store. Use the first route you can actually run:
 
 1. **A code-execution tool on the hosting platform**, such as a Cloudflare API tool that runs JavaScript. Generate the pair and write the secret in the same call, and return only the public key. For a Worker (deployed at least once, since secrets attach to a script):
 
@@ -39,7 +39,7 @@ Anything a command prints or a tool returns lands in the conversation transcript
    ```
 
    Other platforms with a secrets API work the same way.
-2. **Node 20 or later where the platform's CLI is**: save this as a scratch `.mjs` file outside the project and run it with Node, giving it a path outside the repository for the private key. It prints only the public key. Feed that file to the CLI's secret command on standard input (in PowerShell, pipe the file's contents in, since it can't redirect a file into a command), then delete the file.
+2. **Node 20 or later on the user's machine**: write this to a scratch `.mjs` file outside the project and run it with Node, giving it a path outside the repository for the private key. It prints only the public key and writes the private key to that path, readable only by the user. Load that file into the platform's secret store, then remove it.
 
    ```js
    import { writeFileSync } from "node:fs";
